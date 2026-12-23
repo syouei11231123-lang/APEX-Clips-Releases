@@ -1,0 +1,39 @@
+name: Collect pinned FFmpeg source materials (review)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/ffmpeg-source.yml']
+permissions:
+  contents: write
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Collect upstream source inputs
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p out
+          git clone --filter=blob:none https://github.com/FFmpeg-Builds/FFmpeg-Builds.git upstream
+          git -C upstream checkout --detach ffcad35
+          git -C upstream rev-parse HEAD > out/build-commit.txt
+          git -C upstream archive --format=tar.gz --prefix=FFmpeg-Builds/ HEAD > out/build-scripts.tar.gz
+          curl --fail --location --retry 3 https://github.com/FFmpeg/FFmpeg/archive/43ba638651.tar.gz -o out/ffmpeg-source.tar.gz
+          tar -tzf out/ffmpeg-source.tar.gz > out/ffmpeg-source-contents.txt
+          cd upstream
+          bash download.sh
+          test -d .cache/downloads
+          find .cache/downloads -type f -name '*.tar.xz' | sort > ../out/dependency-files.txt
+          test -s ../out/dependency-files.txt
+          while IFS= read -r f; do sha256sum "$f"; done < ../out/dependency-files.txt > ../out/dependency-sha256.txt
+          tar -cf - .cache/downloads | split -b 1500M - ../out/dependency-source.tar.part-
+          cd ..
+          (cd out; sha256sum *.tar.gz *.part-* > SHA256SUMS)
+      - name: Store source materials as a draft release (not public)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          gh release create ffmpeg-source-2026-12-22 --draft --title 'FFmpeg source materials: review pending' --notes 'External FFmpeg build and dependency sources only. Review pending; not an APEX Clips application release.' --target "${GITHUB_SHA}" out/*
