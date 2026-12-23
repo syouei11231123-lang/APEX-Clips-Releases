@@ -22,7 +22,7 @@ jobs:
           curl --fail --location --retry 3 https://github.com/FFmpeg/FFmpeg/archive/43ba638651.tar.gz -o out/ffmpeg-source.tar.gz
           tar -tzf out/ffmpeg-source.tar.gz > out/ffmpeg-source-contents.txt
           cd upstream
-          bash download.sh
+          GITHUB_REPOSITORY=FFmpeg-Builds/FFmpeg-Builds bash download.sh
           test -d .cache/downloads
           find .cache/downloads -type f -name '*.tar.xz' | sort > ../out/dependency-files.txt
           test -s ../out/dependency-files.txt
